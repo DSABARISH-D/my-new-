@@ -213,6 +213,17 @@ describe("financial writes", () => {
       .toEqual([{amount:"1200.00",count:1}]);
     expect((await db.query("select count(*)::int count from public.daily_sales where business_id=$1 and business_date=$2",[business,day])).rows)
       .toEqual([{count:1}]);
+    const transactionPage=(await db.query<{page:{count:number;total:number;rows:{category:string;category_id:string;amount:number;method:string}[]}}>(
+      "select public.tracker_transaction_page($1,$2,$2,'sales',null,null,'','date-desc',1) page",[business,day])).rows[0].page;
+    expect(transactionPage).toMatchObject({
+      count:3,
+      total:6560,
+      rows:[
+        {category:"Cash",category_id:"cash",amount:4700,method:"cash"},
+        {category:"Sales Cash Expenses",category_id:"sales_cash_expenses",amount:700,method:"cash"},
+        {category:"UPI",category_id:"upi",amount:1160,method:"upi"},
+      ],
+    });
     await assume("owner");
     await write("lock",{business_date:day});
     await assume("staff");

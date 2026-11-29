@@ -17,11 +17,15 @@ begin
   end if;
 
   with entries as (
-    select s.id, s.business_date as date, v.method, v.category, v.method as category_id, v.amount,
+    select s.id, s.business_date as date, v.method, v.category, v.category_id, v.amount,
            'collected' as status, s.recorded_by, s.notes, null::text as vendor,
            null::numeric as quantity, null::text as unit, false as has_receipt
     from public.daily_sales s
-    cross join lateral (values ('cash','Cash',s.cash_collected), ('upi','UPI',s.upi_collected)) v(method,category,amount)
+    cross join lateral (values
+      ('cash','Cash','cash',s.cash_collected),
+      ('upi','UPI','upi',s.upi_collected),
+      ('cash','Sales Cash Expenses','sales_cash_expenses',s.sales_cash_expenses)
+    ) v(method,category,category_id,amount)
     where p_kind = 'sales' and s.business_id = p_business and s.business_date between p_from and p_to and v.amount > 0
     union all
     select e.id, e.business_date, e.payment_method, c.name, e.category_id::text, e.amount,
@@ -49,7 +53,7 @@ begin
     select f.*, row_number() over (order by
       case when p_sort='date-asc' then date end asc, case when p_sort='date-desc' then date end desc,
       case when p_sort='amount-asc' then amount end asc, case when p_sort='amount-desc' then amount end desc,
-      id, method) as position
+      id, method, category_id) as position
     from filtered f
   ), page_rows as (
     select * from numbered order by position limit 15 offset (select (page-1)*15 from stats)

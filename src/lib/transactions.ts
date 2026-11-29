@@ -35,6 +35,9 @@ export function filterTransactions(data:Ledger,filters:TransactionFilters):Trans
         if(amount<=0) continue;
         rows.push({id:sale.id,date:sale.business_date,kind:"sales",category:method==="cash"?"Cash":"UPI",categoryId:method,amount,method,status:"collected",recordedBy:people.get(sale.recorded_by)??"Former staff",notes:sale.notes??"",vendor:""});
       }
+      if(sale.sales_cash_expenses>0) {
+        rows.push({id:sale.id,date:sale.business_date,kind:"sales",category:"Sales Cash Expenses",categoryId:"sales_cash_expenses",amount:sale.sales_cash_expenses,method:"cash",status:"collected",recordedBy:people.get(sale.recorded_by)??"Former staff",notes:sale.notes??"",vendor:""});
+      }
     }
   }
   if(filters.kind!=="sales") {

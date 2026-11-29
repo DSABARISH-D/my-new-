@@ -51,7 +51,7 @@ test("DATA-001–007: Data Sheet tabs, filters, pagination, and CSV/PDF exports"
 
     const day = "2026-11-24";
     await db.query(
-      "insert into public.daily_sales(business_id,business_date,cash_collected,upi_collected,opening_float,recorded_by) values($1,$2,4200,1800,500,$3)",
+      "insert into public.daily_sales(business_id,business_date,cash_collected,upi_collected,sales_cash_expenses,opening_float,recorded_by) values($1,$2,4200,1800,700,500,$3)",
       [businessId, day, res.data.user.id]
     );
 
@@ -61,6 +61,8 @@ test("DATA-001–007: Data Sheet tabs, filters, pagination, and CSV/PDF exports"
     await expect(page.getByRole("heading", { name: "Data Sheet" })).toBeVisible();
     await expect(page.locator("table")).toContainText("4,200");
     await expect(page.locator("table")).toContainText("1,800");
+    await expect(page.locator("table")).toContainText("Sales Cash Expenses");
+    await expect(page.getByText("₹6,700")).toBeVisible();
 
     // Switch to Expenses tab
     await page.getByRole("link", { name: "Expenses", exact: true }).click();
