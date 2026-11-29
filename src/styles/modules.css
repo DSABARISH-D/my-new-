@@ -2,3 +2,9 @@
 .mod-settings-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.7fr);gap:15px}.mod-switches{display:grid;gap:12px}.mod-switch{display:flex!important;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.mod-switch input{width:18px;height:18px}
 @media(max-width:850px){.mod-split,.mod-settings-grid{grid-template-columns:1fr}.mod-metrics{grid-template-columns:1fr 1fr}.mod-breakdown{grid-template-columns:10px 1fr auto}.mod-breakdown small{display:none}}
 @media(max-width:620px){.mod-heading{flex-direction:column}.mod-heading>.mod-tools{width:100%;justify-content:flex-start}.mod-grid2{grid-template-columns:1fr}.mod-split{gap:10px}.mod-panel{border-radius:12px}.mod-metrics{gap:7px}.mod-metric{padding:10px}.mod-metric strong{font-size:1.25rem}.mod-inline{flex-wrap:wrap}.mod-filter{display:grid;grid-template-columns:1fr}.mod-filter>.mod-field{min-width:0}.mod-submit{display:grid}.mod-submit>*{width:100%}.mod-breakdown{font-size:.75rem}.mod-pager{flex-wrap:wrap}}
+
+@media (max-width:850px) {
+  .mod-btn, .mod-icon, .mod-text, .mod-field select, .mod-field input, .mod-tools > select, .mod-details summary { min-height:44px; }
+  .mod-icon { min-width:44px; }
+  .mod-split > *, .mod-field, .mod-column, .mod-grid2 > * { min-width:0; }
+}

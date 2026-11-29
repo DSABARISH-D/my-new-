@@ -27,11 +27,11 @@ export function LockBadge({locked}:{locked:boolean}) {
   return <span className={"mod-badge "+(locked?"amber":"green")}><Icon size={13}/>{locked?"Day locked":"Day open"}</span>;
 }
 type WriteKind = Parameters<typeof mutate>[0];
-export type Feedback = { ok:boolean; message:string };
+export type Feedback = { ok:boolean; message:string; reauthenticate?:boolean };
 export function Status({value}:{value:Feedback|null}) {
   if (!value) return null;
   const Icon=value.ok?CheckCircle2:CircleAlert;
-  return <div className={"mod-status "+(value.ok?"ok":"fail")} role={value.ok?"status":"alert"}><Icon size={17}/>{value.message}</div>;
+  return <div className={"mod-status "+(value.ok?"ok":"fail")} role={value.ok?"status":"alert"}><Icon size={17}/><span>{value.message}{value.reauthenticate && <> <a href="/login?reason=reauth" target="_blank" rel="noopener">Confirm password in a new tab</a></>}</span></div>;
 }
 export function useWrite() {
   const router=useRouter();
@@ -45,7 +45,10 @@ export function useWrite() {
     if (attempt.current.key!==key) attempt.current={key,id:crypto.randomUUID()};
     try {
       const result=await mutate(kind,payload,attempt.current.id);
-      if (!result.ok) throw new Error(result.error ?? "The change could not be saved.");
+      if (!result.ok) {
+        setFeedback({ok:false,message:result.error ?? "The change could not be saved.",reauthenticate:result.reauthenticate});
+        return false;
+      }
       attempt.current={key:"",id:""};
       setFeedback({ok:true,message});
       router.refresh();
@@ -77,7 +80,7 @@ export function SaveButton({pending,label,disabled=false}:{pending:boolean;label
   return <button type="submit" className="mod-btn primary" disabled={pending||disabled}>{pending && <LoaderCircle size={15} className="mod-spin"/>}{pending?"Saving…":label}</button>;
 }
 export function DatePicker({date,extra={}}:{date:string;extra?:Record<string,string>}) {
-  return <form method="get" className="mod-inline"><CalendarDays size={16}/><input aria-label="Business date" type="date" required defaultValue={date} name="date"/>{Object.entries(extra).map(([k,v])=><input key={k} type="hidden" name={k} value={v}/>)}<button className="mod-text" type="submit">Apply</button></form>;
+  return <form method="get" className="mod-inline"><CalendarDays size={16}/><input aria-label="Business date" type="date" required defaultValue={date} name="date" onChange={e=>{if(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value))e.currentTarget.form?.requestSubmit();}}/>{Object.entries(extra).map(([k,v])=><input key={k} type="hidden" name={k} value={v}/>)}<button className="mod-text" type="submit">Apply</button></form>;
 }
 export function RangeFilter({today,query,children}:{today:string;query:Query;children?:ReactNode}) {
   const [preset,setPreset]=useState(typeof query.preset==="string"?query.preset:"week");

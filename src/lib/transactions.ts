@@ -6,6 +6,23 @@ export type Transaction = {
   amount:number; method:string; status:string; recordedBy:string; notes:string; vendor:string;
 };
 export type TransactionFilters = {kind:TransactionKind|"all";category?:string;status?:string;q?:string;sort?:string};
+export type SheetFilters = {kind:TransactionKind; category:string; status:string; q:string; sort:string};
+export type TransactionPage = {
+  page:number; count:number; total:number; paid:number;
+  rows:{
+    id:string; date:string; category:string; category_id:string; amount:number; method:string; status:string;
+    recorded_by:string; recorded_name:string; vendor:string|null; notes:string|null;
+    quantity:number|null; unit:string|null; has_receipt:boolean; locked:boolean;
+  }[];
+};
+export function sheetFilters(get:(key:string)=>string):SheetFilters {
+  const sort=get("sort");
+  return {
+    kind:get("kind")==="expenses"?"expenses":"sales", category:get("category"), status:get("status"),
+    q:get("q").trim().slice(0,100),
+    sort:["amount-desc","amount-asc","date-asc"].includes(sort)?sort:"date-desc",
+  };
+}
 export function filterTransactions(data:Ledger,filters:TransactionFilters):Transaction[] {
   const people=new Map(data.people.map(p=>[p.id,p.full_name]));
   const categories=new Map(data.categories.map(c=>[c.id,c.name]));

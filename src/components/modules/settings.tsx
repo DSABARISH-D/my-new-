@@ -35,13 +35,13 @@ export function Settings({ctx,categories}:{ctx:Context;categories:Category[];dat
     <div className="mod-settings-grid">
       <Panel title="Business profile" aside={<Building2 size={18}/>}>
         <form className="mod-fields" onSubmit={saveBusiness} onChange={()=>setDirty(true)}>
-          <Field label="Business name"><input name="name" required maxLength={100} defaultValue={ctx.business.name}/></Field>
+          <fieldset disabled={ctx.role!=="owner" || business.pending} className="mod-fields"><Field label="Business name"><input name="name" required maxLength={100} defaultValue={ctx.business.name}/></Field>
           <div className="mod-grid2">
-            <Field label="Phone"><input name="phone" type="tel" maxLength={180} defaultValue={ctx.business.phone||""}/></Field>
+            <Field label="Phone"><input name="phone" type="tel" maxLength={40} defaultValue={ctx.business.phone||""}/></Field>
             <Field label="GSTIN"><input name="gstin" maxLength={15} defaultValue={ctx.business.gstin||""} style={{textTransform:"uppercase"}}/></Field>
           </div>
           <Field label="Address"><textarea name="address" maxLength={500} defaultValue={ctx.business.address||""}/></Field>
-          <Status value={business.feedback}/><SaveButton pending={business.pending} label="Save business settings"/>
+          </fieldset><Status value={business.feedback}/>{ctx.role==="owner" && <SaveButton pending={business.pending} label="Save business settings"/>}
         </form>
       </Panel>
       <Panel title="Notifications" aside={<BellRing size={18}/>}>

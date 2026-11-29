@@ -28,3 +28,9 @@ export function adminClient() {
   if (!key) throw new Error("A server-only Supabase secret key is not configured.");
   return createClient(config.url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 }
+
+export function verificationClient() {
+  const config=supabaseConfig();
+  if (!config) throw new Error("The business database connection has not been configured.");
+  return createClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+}

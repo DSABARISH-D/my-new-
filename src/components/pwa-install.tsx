@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useEffect,useState,useSyncExternalStore} from "react";
 import {Download,X} from "lucide-react";
 
 type InstallPromptEvent = Event & {
@@ -8,21 +8,38 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{outcome:"accepted"|"dismissed";platform:string}>;
 };
 
+const dismissalKey="sabarish-pwa-dismissed";
+function dismissedThisSession() {
+  try { return sessionStorage.getItem(dismissalKey)==="true"; }
+  catch { return false; }
+}
+function rememberDismissal() {
+  try { sessionStorage.setItem(dismissalKey,"true"); }
+  catch { /* In-memory dismissal also works when browser storage is unavailable. */ }
+}
+function clientInstallState() {
+  const standalone=window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & {standalone?:boolean}).standalone===true;
+  if(standalone || dismissedThisSession()) return "hidden";
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) ? "ios" : "browser";
+}
+const subscribe=()=>()=>{};
+const serverInstallState=()=>"hidden";
+
 export function PwaInstall() {
   const [promptEvent,setPromptEvent]=useState<InstallPromptEvent|null>(null);
   const [open,setOpen]=useState(false);
-  const [installed,setInstalled]=useState(()=>typeof window==="undefined"?false:
-    window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & {standalone?:boolean}).standalone===true);
-  const [ios]=useState(()=>typeof window==="undefined"?false:/iphone|ipad|ipod/i.test(navigator.userAgent));
-  const [iosDismissed,setIosDismissed]=useState(()=>typeof window==="undefined"?false:sessionStorage.getItem("sabarish-pwa-dismissed")==="true");
+  const [hidden,setHidden]=useState(false);
+  const device=useSyncExternalStore(subscribe,clientInstallState,serverInstallState);
+  const ios=device==="ios";
 
   useEffect(()=>{
     const capture=(event:Event)=>{
       event.preventDefault();
       setPromptEvent(event as InstallPromptEvent);
-      setOpen(sessionStorage.getItem("sabarish-pwa-dismissed")!=="true");
+      setOpen(!dismissedThisSession());
     };
-    const installedHandler=()=>{setInstalled(true);setOpen(false);sessionStorage.removeItem("sabarish-pwa-dismissed");};
+    const installedHandler=()=>{setHidden(true);setOpen(false);};
     window.addEventListener("beforeinstallprompt",capture);
     window.addEventListener("appinstalled",installedHandler);
     return ()=>{
@@ -33,20 +50,23 @@ export function PwaInstall() {
 
   async function install() {
     if(!promptEvent)return;
-    await promptEvent.prompt();
-    const choice=await promptEvent.userChoice;
-    if(choice.outcome==="accepted"){setInstalled(true);setOpen(false);}
-    else sessionStorage.setItem("sabarish-pwa-dismissed","true");
     setPromptEvent(null);
+    setOpen(false);
+    try {
+      await promptEvent.prompt();
+      const choice=await promptEvent.userChoice;
+      if(choice.outcome==="accepted")setHidden(true);
+      else rememberDismissal();
+    } catch { /* The browser can withdraw its one-use install prompt. */ }
   }
 
   function dismiss() {
-    sessionStorage.setItem("sabarish-pwa-dismissed","true");
+    rememberDismissal();
     setOpen(false);
-    setIosDismissed(true);
+    setHidden(true);
   }
 
-  if(installed||iosDismissed||(!open&&!ios))return null;
+  if(hidden||device==="hidden"||(!open&&!ios))return null;
 
   return <aside className="pwa-install" role="region" aria-label="Install Sabarish Fast Food">
     <span className="pwa-install-icon"><Download size={18}/></span>

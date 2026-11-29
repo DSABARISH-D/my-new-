@@ -2,8 +2,9 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { appOrigin, supabaseConfig } from "@/lib/config";
-import { serverClient } from "@/lib/supabase";
+import { adminClient,serverClient } from "@/lib/supabase";
 import { incident } from "@/lib/monitor";
+import { securePasswordSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
 
 const email = z.string().trim().email().max(254);
@@ -11,7 +12,7 @@ const credentials = z.object({email,password:z.string().min(1).max(512)});
 const unavailable = {ok:false,error:"The sign-in service is unavailable. Please try again shortly."};
 function loginError(error:{code?:string;status?:number}|null|undefined):ActionResult {
   if(error?.status===429) return {ok:false,error:"Too many attempts. Please try again later."};
-  if(error?.code==="email_not_confirmed") return {ok:false,error:"Confirm your email address before signing in. Check your inbox or request a fresh invitation."};
+  if(error?.code==="email_not_confirmed") return {ok:false,error:"Email verification is required before sign in. Ask the owner to resend the verification email; this is not an invitation."};
   if(error?.code==="invalid_credentials") return {ok:false,error:"The email or password is incorrect. Check for extra spaces and try again."};
   if(error?.status && error.status>=500) return unavailable;
   if(error?.status===400) return {ok:false,error:"Supabase could not validate this sign-in request. Verify the email and password, then try again."};
@@ -29,11 +30,7 @@ export async function login(input:unknown):Promise<ActionResult> {
     if(error || !data.user) {
       return loginError(error);
     }
-    const {data:{user:confirmedUser},error:userError}=await db.auth.getUser();
-    if(userError || confirmedUser?.id!==data.user.id) {
-      await db.auth.signOut({scope:"local"});
-      return unavailable;
-    }
+    // Auth has just verified the password. Query membership with its issued session and RLS.
     const membership=await db.from("business_memberships").select("id").eq("user_id",data.user.id).eq("active",true).limit(1);
     if(membership.error || !membership.data?.length) {
       await db.auth.signOut({scope:"local"});
@@ -58,14 +55,37 @@ export async function recover(input:unknown):Promise<ActionResult> {
 }
 
 export async function setPassword(input:unknown):Promise<ActionResult> {
-  const parsed=z.object({password:z.string().min(12).max(128)}).safeParse(input);
-  if(!parsed.success) return {ok:false,error:"Choose a password with 12 to 128 characters."};
+  const parsed=z.object({password:securePasswordSchema}).safeParse(input);
+  if(!parsed.success) return {ok:false,error:parsed.error.issues[0]?.message??"Choose a stronger password."};
   try {
     const db=await serverClient();
-    const {data:{user}}=await db.auth.getUser();
-    if(!user) return {ok:false,error:"This link has expired. Request another password email."};
+    const [{data:{user},error:userError},{data,error:verificationError}]=await Promise.all([
+      db.auth.getUser(),
+      db.auth.getClaims(),
+    ]);
+    if(userError||!user)return {ok:false,error:"Open a fresh verification or recovery link to set your password."};
+    const recoveryEvent=data?.claims.amr?.some(event=>
+      typeof event !== "string" && ["otp","invite","recovery"].includes(event.method) &&
+      event.timestamp >= Date.now()/1000-3600);
+    const profile=await db.from("profiles").select("must_change_password").eq("id",user.id).maybeSingle();
+    if(verificationError||profile.error||(!profile.data?.must_change_password&&!recoveryEvent))
+      return {ok:false,error:"Open a fresh verification or recovery link to set your password."};
     const {error}=await db.auth.updateUser({password:parsed.data.password});
     if(error) return {ok:false,error:"The password could not be saved. Try a new password or request a fresh link."};
+    if(profile.data?.must_change_password) {
+      try {
+        const {error:metadataError}=await adminClient().auth.admin.updateUserById(user.id,{
+          app_metadata:{...user.app_metadata,must_change_password:false},
+        });
+        if(metadataError) {
+          incident("clear_temporary_password",metadataError.code);
+          return {ok:false,error:"Your password changed, but account setup could not be completed. Retry the password change or contact the owner."};
+        }
+      } catch {
+        incident("clear_temporary_password");
+        return {ok:false,error:"Your password changed, but account setup could not be completed. Retry the password change or contact the owner."};
+      }
+    }
     return {ok:true};
   } catch {incident("set_password");return unavailable;}
 }

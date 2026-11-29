@@ -9,7 +9,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Query>})
   const today=todayISO(ctx.business.timezone);
   const query=await searchParams;
   const date = selectedDate(query,today);
-  const data=await loadLedger(date,date);
+  const data=await loadLedger(date,date,"expenses");
   return <Expenses key={date} ctx={ctx} data={data} date={date} editId={param(query,"edit")}/>;
 }
 

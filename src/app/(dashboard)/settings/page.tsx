@@ -1,4 +1,4 @@
-import { loadLedger, requireContext } from "@/lib/data";
+import { loadCategories, requireContext } from "@/lib/data";
 import { todayISO } from "@/lib/analytics";
 
 
@@ -8,7 +8,7 @@ export default async function Page() {
   const ctx=await requireContext();
   const today=todayISO(ctx.business.timezone);
   
-  const data=await loadLedger(today,today);
-  return <Settings ctx={ctx} categories={data.categories} date={today}/>;
+  const categories=await loadCategories(ctx.business.id);
+  return <Settings ctx={ctx} categories={categories} date={today}/>;
 }
 

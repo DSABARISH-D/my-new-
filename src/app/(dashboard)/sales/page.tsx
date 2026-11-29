@@ -10,7 +10,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Query>})
   const query=await searchParams;
   const date = selectedDate(query, today), period = param(query,"period");
   const limits=salesRange(date,period);
-  const data=await loadLedger(limits.prevFrom,limits.to);
+  const data=await loadLedger(limits.prevFrom,limits.to,"sales");
   return <Sales key={date} ctx={ctx} data={data} date={date} period={period}/>;
 }
 

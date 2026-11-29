@@ -9,7 +9,7 @@ async function signIn(page:Page,email:string,password:string) {
  await page.getByLabel("Email address").fill(email);
  await page.getByLabel("Password",{exact:true}).fill(password);
  await page.getByRole("button",{name:"Sign in",exact:true}).click();
- await expect(page).toHaveURL(/\/dashboard/);
+ await expect(page).toHaveURL(/\/(dashboard|reset-password)/);
 }
 test("owner, staff and manager complete and reconcile a trading day",async({page,browser})=>{
  test.setTimeout(130000);
@@ -22,7 +22,7 @@ test("owner, staff and manager complete and reconcile a trading day",async({page
  const [staff,manager]=await Promise.all(contexts.map(c=>c.newPage()));
  if(test.info().project.name==="mobile")await Promise.all([staff,manager].map(p=>p.setViewportSize({width:320,height:720})));
  try{
-  for(const role of ["owner","manager","staff"]){
+  for(const role of ["owner","manager"]){
    const email=role+"-"+run+"@example.test";
    const res=await admin.auth.admin.createUser({email,password:pass,email_confirm:true,app_metadata:{staff_provisioned:true},user_metadata:{full_name:"Test "+role}});
    if(res.error || !res.data.user)throw Error("Local Auth fixture failed: "+res.error?.message);
@@ -32,11 +32,30 @@ test("owner, staff and manager complete and reconcile a trading day",async({page
   await db.query("insert into public.business_memberships(business_id,user_id,role) values($1,$2,'manager')",[businessId,accounts.manager.id]);
   await signIn(page,accounts.owner.email,pass);
   await page.goto("/staff");
-  await page.getByLabel(/full name/i).fill("Test staff");
-  await page.getByLabel(/email/i).fill(accounts.staff.email);
-  await page.getByRole("button",{name:/invite staff/i}).click();
-  await expect(page.getByText(accounts.staff.email,{exact:true})).toBeVisible();
-  await signIn(staff,accounts.staff.email,pass);
+  const staffEmail="staff-"+run+"@example.test",temporaryPassword="FirstStaff!2026",newPassword="NewStaffSecure!2026";
+  await page.getByRole("button",{name:"Add Staff"}).click();
+  await page.getByLabel("Full name").fill("Test staff");
+  await page.getByLabel("Phone number").fill("+919876543210");
+  await page.getByLabel("Gmail / email address").fill(staffEmail);
+  await page.getByLabel("Role").selectOption("staff");
+  await page.getByLabel("Initial password").fill(temporaryPassword);
+  await page.getByLabel("Confirm password").fill(temporaryPassword);
+  await page.getByRole("button",{name:"Create Staff",exact:true}).click();
+  const staffRow=page.getByRole("row").filter({hasText:staffEmail});
+  await expect(staffRow).toContainText("Email unverified");
+  await expect(staffRow).toContainText("+919876543210");
+  const createdUsers=await admin.auth.admin.listUsers({page:1,perPage:1000});
+  if(createdUsers.error)throw Error("Could not inspect local staff fixture: "+createdUsers.error.message);
+  const createdStaff=createdUsers.data.users.find(user=>user.email===staffEmail);
+  if(!createdStaff)throw Error("The direct staff form did not create an Auth account.");
+  accounts.staff={id:createdStaff.id,email:staffEmail};
+  const confirmed=await admin.auth.admin.updateUserById(createdStaff.id,{email_confirm:true});
+  if(confirmed.error)throw Error("Could not confirm isolated staff fixture: "+confirmed.error.message);
+  await signIn(staff,staffEmail,temporaryPassword);
+  await expect(staff).toHaveURL(/\/reset-password/);
+  await staff.getByLabel("New password").fill(newPassword);
+  await staff.getByRole("button",{name:"Save password",exact:true}).click();
+  await expect(staff).toHaveURL(/\/dashboard/);
   const day="2026-04-12";
   await staff.goto("/sales?date="+day);
   await staff.getByLabel("Opening petty cash",{exact:true}).fill("500");
@@ -52,8 +71,15 @@ test("owner, staff and manager complete and reconcile a trading day",async({page
   const range="preset=custom&from="+day+"&to="+day;
   await staff.goto("/data-sheet?"+range);await expect(staff.locator("body")).toContainText("3,000");
   await staff.goto("/dashboard?date="+day);
-  await expect(staff.locator(".metric").filter({hasText:"Collected sales"})).toContainText("₹4,250");
-  await expect(staff.locator(".metric").filter({hasText:"Operating surplus"})).toContainText("₹3,650");
+  await expect(staff.locator(".metric").filter({hasText:"Full Sales"})).toContainText("₹4,250");
+  await expect(staff.locator(".metric").filter({hasText:"Recorded Expenses"})).toContainText("₹600");
+  await expect(staff.locator(".metric").filter({hasText:"Sales Cash Expenses"})).toContainText("₹0");
+  await staff.reload();
+  await expect(staff.locator(".metric").filter({hasText:"Full Sales"})).toContainText("₹4,250");
+  await expect(staff.locator(".metric").filter({hasText:"Sales Cash Expenses"})).toContainText("₹0");
+  await staff.goto("/dashboard?date=2026-04-11");
+  await expect(staff.locator(".metric").filter({hasText:"Full Sales"})).toContainText("₹0");
+  await expect(staff.locator(".metric").filter({hasText:"Sales Cash Expenses"})).toContainText("₹0");
   expect(await staff.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await signIn(manager,accounts.manager.email,pass);
   await manager.goto("/sales?date="+day);

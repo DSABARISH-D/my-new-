@@ -13,6 +13,7 @@ export function appOrigin() {
   if (!value && process.env.NODE_ENV !== "production") return "http://localhost:3000";
   if (!value) throw new Error("Configure the application URL before sending email.");
   const origin = new URL(value);
-  if (origin.protocol !== "https:" && !["localhost","127.0.0.1"].includes(origin.hostname)) throw new Error("Configure a secure application URL.");
+  const localHttp=origin.protocol==="http:" && ["localhost","127.0.0.1","[::1]"].includes(origin.hostname);
+  if (origin.username || origin.password || (origin.protocol !== "https:" && !localHttp)) throw new Error("Configure a secure application URL.");
   return origin.origin;
 }

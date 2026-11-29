@@ -13,6 +13,8 @@ export const methodTitle = (str: string) => methods[str as keyof typeof methods]
 export const displayDate = (date: string) => new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(date + "T12:00:00Z"));
 export const canManage = (ctx: Context) => ["owner","manager"].includes(ctx.role);
 export const canWrite = (ctx: Context) => ctx.role !== "viewer";
+export const canEditExpense = (ctx: Context, expense: Pick<Expense, "recorded_by">) =>
+  canManage(ctx) || (ctx.role === "staff" && expense.recorded_by === ctx.user.id);
 export const fullDays = (start: string, end: string) => Math.round((Date.parse(end)-Date.parse(start))/86400000)+1;
 export function range(preset: string, today: string, from?: string, to?: string) {
   const first = today.slice(0,7)+"-01";

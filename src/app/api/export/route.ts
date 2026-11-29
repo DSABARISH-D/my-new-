@@ -16,8 +16,14 @@ export async function GET(request:Request){
     if(format!=="pdf"&&format!=="csv") return fail(400,"Choose a CSV or PDF report.");
     if(kind!=="sales"&&kind!=="expenses"&&kind!=="all"&&kind!=="reconciliation") return fail(400,"Choose a report type.");
     try{validateRange(from,to);}catch{return fail(400,"Choose a valid report period of up to two years.");}
-    const data=await loadLedger(from,to);
-    const report=buildReport(data,{from,to,title:p.get("title")?.slice(0,90)||"Financial report",business:context.business.name,report:kind==="reconciliation"?"reconciliation":p.get("report")||undefined,group:p.get("group")||"day",filters:{kind:kind==="reconciliation"?"all":kind,q:p.get("q")||"",status:p.get("status")||"",category:p.get("category")||"",sort:p.get("sort")||""}});
+    const reportType=kind==="reconciliation"?"reconciliation":p.get("report")||undefined;
+    const group=p.get("group")||"day";
+    if((reportType && !["sales","expenses","categories","channels","surplus","reconciliation"].includes(reportType)) || !["day","week","month"].includes(group))
+      return fail(400,"Choose a valid report and grouping.");
+    if((p.get("q")?.trim().length??0)>100) return fail(400,"Use up to 100 characters in the search.");
+    const scope=reportType==="reconciliation"?"reconciliationDetail":kind==="sales"?"salesDetail":kind==="expenses"?"expenseDetail":"combinedDetail";
+    const data=await loadLedger(from,to,scope);
+    const report=buildReport(data,{from,to,title:p.get("title")?.slice(0,90)||"Financial report",business:context.business.name,report:reportType,group,filters:{kind:kind==="reconciliation"?"all":kind,q:p.get("q")||"",status:p.get("status")||"",category:p.get("category")||"",sort:p.get("sort")||""}});
     const headers={"Content-Type":format==="csv"?"text/csv; charset=utf-8":"application/pdf","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Disposition":'attachment; filename="sabarish-'+kind+'-'+from+'-'+to+'.'+format+'"'};
     if(format==="csv") return new Response(tableCSV(report.tables[0]),{headers});
     const {reportPDF}=await import("@/lib/pdf");

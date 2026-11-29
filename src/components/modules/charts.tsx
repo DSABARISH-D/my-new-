@@ -1,8 +1,8 @@
 "use client";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend, ReferenceLine } from "recharts";
 import { money } from "@/lib/analytics";
-export type Point={ label:string; sales?:number; recorded?:number; cash?:number; upi?:number; surplus?:number };
-type Series={key:"sales"|"recorded"|"cash"|"upi"|"surplus";name:string;color:string};
+export type Point={ label:string; sales?:number; fullSales?:number; salesCashExpenses?:number; recorded?:number; cash?:number; upi?:number; surplus?:number };
+type Series={key:"sales"|"fullSales"|"salesCashExpenses"|"recorded"|"cash"|"upi"|"surplus";name:string;color:string};
 const shortINR=(n:number)=>new Intl.NumberFormat("en-IN",{notation:"compact",maximumFractionDigits:1}).format(n);
 export function TrendChart({rows,series,line=false}:{rows:Point[];series:Series[];line?:boolean}) {
   const axis=<><CartesianGrid vertical={false} stroke="#ecebf0" strokeDasharray="3 3"/><XAxis dataKey="label" tick={{fill:"#625f69",fontSize:11}} axisLine={false} tickLine={false} minTickGap={20}/><YAxis tickFormatter={shortINR} tick={{fill:"#625f69",fontSize:11}} width={44} axisLine={false} tickLine={false}/><Tooltip formatter={value=>money(Number(value))} contentStyle={{borderRadius:10,borderColor:"#e9e9ee",fontSize:13}}/><Legend iconType="circle" wrapperStyle={{fontSize:12}}/><ReferenceLine y={0} stroke="#bdbbc4"/></>;
